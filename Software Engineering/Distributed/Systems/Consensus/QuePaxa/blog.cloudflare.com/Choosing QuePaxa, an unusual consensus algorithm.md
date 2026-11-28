@@ -8,16 +8,16 @@
 * Unlike similar consensus services like Consul, etcd, and Apache Zookeeper, a Meerkat cluster can be distributed across continents and can be connected by network links that have high and variable latency
 
 ## Abstract high-level summary of how Paxos works
-* There are two kinds of processes: proposers and acceptors
-* At an astract level, the goal of the system is for a majority of acceptors to agree on a value proposed by some proposer
+* There are two kinds of processes: **proposers** and **acceptors**
+* At an abstract level, the goal of the system is for a majority of **acceptors** to agree on a value proposed by some **proposer**
 * There are two phases: the **Prepare** phase and the **Accept** phase
-* In the **Prepare** phase, any proposer can send a ballot number to a majority of acceptors
-  * This ballot number serves as a promise that acceptors will only accept proposals with that ballot number or higher
-* In the **Accept** phase, the proposer sends its proposal along with the ballot number to a majority of acceptors
-  * If the majority of acceptors still hold the ballot number of the proposal, the proposal is accepted
-* When two or more proposers submit proposals at the same, another proposer can interleave its own higher ballot number in between the **Prepare** and **Accept** phases, blocking lower-numbered ballots
-  * These two proposers can repeatedly block each other from progressing (destructively interfere)
-* Destructive interference is more likely the more (concurrent) proposers there are
+* In the **Prepare** phase, any **proposer** can send a ballot number to a majority of **acceptors**
+  * This ballot number serves as a promise that **acceptors** will only accept proposals with that ballot number or higher
+* In the **Accept** phase, the **proposer** sends its proposal along with the ballot number to a majority of **acceptors**
+  * If the majority of **acceptors** still hold the ballot number of the proposal, the proposal is accepted
+* When two or more **proposers** submit proposals at the same, another **proposer** can interleave its own higher ballot number in between the **Prepare** and **Accept** phases, blocking lower-numbered ballots
+  * These two **proposers** can repeatedly block each other from progressing (destructively interfere)
+* Destructive interference is more likely the more (concurrent) **proposers** there are
 * Paxos does not guarantee that proposals are *eventually decided* (**liveness**) without assuming that, at some point, all messages arrive within a bounded amount of time
   * This is called partial synchrony
 
