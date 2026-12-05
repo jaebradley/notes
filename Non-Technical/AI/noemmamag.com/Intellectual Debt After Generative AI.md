@@ -25,3 +25,4 @@
   * Thus, the parallel is all of the cases where generative AI has been used to produce content that is attributed to an author that doesn't understand it
 * The consequences of intellectual debt have secondary effects like there being fewer people to teach the next generation and fewer people capable of critical thinking
   * Authors point out that this trickles down to public debate (which would suffer) empowering claims made by governments and corporate entities
+  
