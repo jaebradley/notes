@@ -84,3 +84,22 @@
 * Phase 2: Proposers ask a majority of recorders for the highest-priority proposal they saw in Phase 1
   * If the highest-priority proposal matches their own adopted proposal, they decide on this proposal
 * Phase 3: Any proposer that failed to decide in the previous phase adopts the proposal they've received from the majority of recorders
+* Leader Fast Path: checks if the leader reached a majority of recorders
+  * Leader priority will always have the highest possible priority
+  * Due to majority intersection, any other proposer that queries a majority of recorders will always see the leader's proposal as the proposal with the highest priority (and thus, adopt the leader's proposal)
+* Slow Path: leader fails to reach a majority of recorders first
+  * Phase 0: Second proposer reaches two out of the three recorders in this example system
+    * The fast path is blocked because the leader has not reached a majority of recorders
+  * Phase 1: Proposers spread the proposal they just adopted in Phase 0 (i.e. the second proposer's proposal) to a majority of recorders
+  * The recorders keep track of the highest-priority proposal they observe
+ * Phase 2: Each proposer determines if a higher-priority proposal gained enough support to overtake its own proposal by asking a majority of recorders for the highest-priority proposal they observed during Phase 1
+   * If the highest proposal returned is still their adopted priority, they decide on this proposal
+   * In the illustrated example, the leader will see its own proposal as the highest-priority proposal
+   * The second proposer sees conflicting summaries where one recorder didn't receive the leader's proposal but received the second proposer's proposal
+     * However, the other two recorders ended up seeing the leader's proposal and thus pass this priority to the second proposer
+     * Thus, the second proposer sees a higher priority proposal from a recorder for the leader's proposal
+     * The second proposer does not decide on a proposal
+ * Phase 3: This is the cleanup phase where proposers that don't decide in Phase 2 make a decision to prepare for the next round
+   * Proposers spread their proposals again and adopt the maximum priority proposal seen amongst a majority of recorders
+   * If a decision was made by a proposer in Phase 2, the majority of recorders would have that proposal
+   * Any remaining proposers are guaranteed to adopt this proposal
