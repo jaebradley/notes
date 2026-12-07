@@ -52,4 +52,35 @@
 * Fault detectors react to failures by observing messages on the network
   * The detector's timeout cannot be below network latency
 * Raft is commonly deployed with an election timeout that isis 5-10x the network round-trip time
-  * The election timeout needs to be high enough to give the leader the chance to signal that it is alive 
+  * The election timeout needs to be high enough to give the leader the chance to signal that it is alive
+
+## Why QuePaxa is the right fit
+* Like Paxos, there are two roles: proposers and recorders
+  * Proposers submit proposals that await a future decision
+  * Recorders serve as intermediaries between proposers, recording every proposal they see
+ * QuePaxa signs priority to proposals (random number)
+ * An optional leader gets an exclusive maximum priority
+ * When proposers receive a higher priority proposal from a recorder, they adopt the new proposal and begin broadcasting the higher priority proposal instead of their previous lower priority proposal
+  * Thus, as more proposers submit proposals, the more likely the proposers are able to converge on the highest priority proposal
+ * A proposer is designated the leader
+ * The leader is the only proposer capable of deciding
+ * Leader always proposes with the highest priority
+ * Clients aren't forced to make requests to the leader
+ * If the leader is unavailable, clients keep making requests to other proposers
+ * Leader is optional, and is, effectively, a decision-making optimization (fast path)
+* Clients send proposals to every replica
+  * Non-leader replicas wait for some small timeout
+  * This lets the optional leader submit a proposal (and use that proposal, since it has the highest priority)
+* Increased number of proposers lead to an increase in broadcasted proposals which in turn leads to a greater likelihood that replicas fail to make decision within a round
+
+## How QuePaxa works under the hood
+* Each round is made up of four phases
+* New rounds start when a proposal hasn't been decided in the last phase of the current round
+* Phase 0: Proposers randomly select priorities
+  * Proposers send proposals to recorders
+  * Proposers then adopt the highest-priority proposal they receive from a majority of recorders first
+  * If it's the first round and the leader knows its proposal reached a majority of recorders first, the leader decides immediately
+* Phase 1: Proposers spread their adopted proposal to a majority of recorders
+* Phase 2: Proposers ask a majority of recorders for the highest-priority proposal they saw in Phase 1
+  * If the highest-priority proposal matches their own adopted proposal, they decide on this proposal
+* Phase 3: Any proposer that failed to decide in the previous phase adopts the proposal they've received from the majority of recorders
