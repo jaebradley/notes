@@ -52,4 +52,54 @@
 * Fault detectors react to failures by observing messages on the network
   * The detector's timeout cannot be below network latency
 * Raft is commonly deployed with an election timeout that isis 5-10x the network round-trip time
-  * The election timeout needs to be high enough to give the leader the chance to signal that it is alive 
+  * The election timeout needs to be high enough to give the leader the chance to signal that it is alive
+
+## Why QuePaxa is the right fit
+* Like Paxos, there are two roles: proposers and recorders
+  * Proposers submit proposals that await a future decision
+  * Recorders serve as intermediaries between proposers, recording every proposal they see
+ * QuePaxa signs priority to proposals (random number)
+ * An optional leader gets an exclusive maximum priority
+ * When proposers receive a higher priority proposal from a recorder, they adopt the new proposal and begin broadcasting the higher priority proposal instead of their previous lower priority proposal
+  * Thus, as more proposers submit proposals, the more likely the proposers are able to converge on the highest priority proposal
+ * A proposer is designated the leader
+ * The leader is the only proposer capable of deciding
+ * Leader always proposes with the highest priority
+ * Clients aren't forced to make requests to the leader
+ * If the leader is unavailable, clients keep making requests to other proposers
+ * Leader is optional, and is, effectively, a decision-making optimization (fast path)
+* Clients send proposals to every replica
+  * Non-leader replicas wait for some small timeout
+  * This lets the optional leader submit a proposal (and use that proposal, since it has the highest priority)
+* Increased number of proposers lead to an increase in broadcasted proposals which in turn leads to a greater likelihood that replicas fail to make decision within a round
+
+## How QuePaxa works under the hood
+* Each round is made up of four phases
+* New rounds start when a proposal hasn't been decided in the last phase of the current round
+* Phase 0: Proposers randomly select priorities
+  * Proposers send proposals to recorders
+  * Proposers then adopt the highest-priority proposal they receive from a majority of recorders first
+  * If it's the first round and the leader knows its proposal reached a majority of recorders first, the leader decides immediately
+* Phase 1: Proposers spread their adopted proposal to a majority of recorders
+* Phase 2: Proposers ask a majority of recorders for the highest-priority proposal they saw in Phase 1
+  * If the highest-priority proposal matches their own adopted proposal, they decide on this proposal
+* Phase 3: Any proposer that failed to decide in the previous phase adopts the proposal they've received from the majority of recorders
+* Leader Fast Path: checks if the leader reached a majority of recorders
+  * Leader priority will always have the highest possible priority
+  * Due to majority intersection, any other proposer that queries a majority of recorders will always see the leader's proposal as the proposal with the highest priority (and thus, adopt the leader's proposal)
+* Slow Path: leader fails to reach a majority of recorders first
+  * Phase 0: Second proposer reaches two out of the three recorders in this example system
+    * The fast path is blocked because the leader has not reached a majority of recorders
+  * Phase 1: Proposers spread the proposal they just adopted in Phase 0 (i.e. the second proposer's proposal) to a majority of recorders
+  * The recorders keep track of the highest-priority proposal they observe
+ * Phase 2: Each proposer determines if a higher-priority proposal gained enough support to overtake its own proposal by asking a majority of recorders for the highest-priority proposal they observed during Phase 1
+   * If the highest proposal returned is still their adopted priority, they decide on this proposal
+   * In the illustrated example, the leader will see its own proposal as the highest-priority proposal
+   * The second proposer sees conflicting summaries where one recorder didn't receive the leader's proposal but received the second proposer's proposal
+     * However, the other two recorders ended up seeing the leader's proposal and thus pass this priority to the second proposer
+     * Thus, the second proposer sees a higher priority proposal from a recorder for the leader's proposal
+     * The second proposer does not decide on a proposal
+ * Phase 3: This is the cleanup phase where proposers that don't decide in Phase 2 make a decision to prepare for the next round
+   * Proposers spread their proposals again and adopt the maximum priority proposal seen amongst a majority of recorders
+   * If a decision was made by a proposer in Phase 2, the majority of recorders would have that proposal
+   * Any remaining proposers are guaranteed to adopt this proposal
